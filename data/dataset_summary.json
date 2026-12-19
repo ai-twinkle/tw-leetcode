@@ -1,0 +1,12 @@
+{
+  "total_problems": 727,
+  "problems_with_question_code": 727,
+  "compilation_date": "2026-12-19T09:46:26.428Z",
+  "problems_range": {
+    "min": 1,
+    "max": 3983
+  },
+  "average_text_length": 3897,
+  "average_answer_length": 2079,
+  "average_question_code_length": 88
+}
