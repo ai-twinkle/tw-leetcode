@@ -45,11 +45,17 @@ class CodeConsistencyVerifier {
       if (exactMatch) {
         return this.parseFunctionMatch(exactMatch);
       }
+
+      // The reference may be a function expression, even if the answer also has named helpers
+      const expressionMatch = this.extractFunctionExpressionSignature(cleanCode, referenceFunction.name);
+      if (expressionMatch) {
+        return expressionMatch;
+      }
     }
     
-    // If no functions found, return null
+    // If no named functions found, fall back to function expressions
     if (functionMatches.length === 0) {
-      return null;
+      return this.extractFunctionExpressionSignature(cleanCode);
     }
 
     // If only one function, return it
@@ -82,6 +88,34 @@ class CodeConsistencyVerifier {
 
     // Strategy 3: Return the first function (often the main exported function)
     return this.parseFunctionMatch(functionMatches[0]);
+  }
+
+  /**
+   * Extract signature from a function expression that returns the actual solution, e.g.
+   *   var solution = function(isBadVersion: any) { return function(n: number): number { ... } }
+   * The returned function's signature is used as the return type, so it is compared as well.
+   */
+  extractFunctionExpressionSignature(cleanCode, referenceName = null) {
+    const expressionMatches = [...cleanCode.matchAll(/(?:var|let|const)\s+(\w+)\s*=\s*function\s*\(([^)]*)\)\s*(?::\s*([^{]+))?\{/g)];
+    const match = referenceName
+      ? expressionMatches.find(candidate => candidate[1] === referenceName)
+      : expressionMatches[0];
+
+    if (!match) {
+      return null;
+    }
+
+    let returnType = (match[3] || '').trim();
+    const body = cleanCode.substring(match.index + match[0].length);
+    const innerMatch = body.match(/return\s+function\s*\(([^)]*)\)\s*(?::\s*([^{]+))?\{/);
+    if (innerMatch) {
+      const innerParameters = this.parseParameters(innerMatch[1])
+        .map(param => `${param.name}: ${param.type}`)
+        .join(', ');
+      returnType = `function(${innerParameters}): ${(innerMatch[2] || '').trim()}`;
+    }
+
+    return { name: match[1], parameters: this.parseParameters(match[2]), returnType };
   }
 
   /**
